@@ -53,10 +53,10 @@
       </div>
 
       <div class="form-group">
-        <label>Yetki Grupları</label>
-        {{ form.groups }}
-        <small class="text-muted">ADMIN / USTA gibi grupları seç.</small>
-        <small class="text-danger d-block">{{ form.groups.errors }}</small>
+        <label>Şube rolü</label>
+        {{ form.branch_role }}
+        <small class="text-muted">Yönetici veya usta rolünü seç.</small>
+        <small class="text-danger d-block">{{ form.branch_role.errors }}</small>
       </div>
 
       {% if mode == "create" %}

@@ -1,89 +1,20 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<title>Teslim Fişi</title>
-
+{% load static %}
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ceylan Garaj Teslim Fişi</title>
 <style>
-@media print {
-
-  @page {
-    size: 80mm auto;
-    margin: 0;
-  }
-
-  body {
-    width: 72mm;
-    margin: 0;
-    font-family: monospace;
-    font-size: 12px;
-  }
-
-  .center { text-align: center; }
-  .line { border-top: 1px dashed #000; margin: 6px 0; }
-  .bold { font-weight: bold; }
-  .big { font-size: 14px; font-weight: bold; }
-
-}
-</style>
-</head>
-
-<body onload="window.print()">
-
-<!-- LOGO -->
-<div class="center">
-  <img src="/static/img/ceylan-garaj-logo.png" style="width:220px; max-width:72mm;">
-</div>
-
-<div class="center big">CEYLAN GARAJ</div>
-<div class="center">YIKAMA • OTO TAMİR • OTO LASTİK</div>
-
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:12px;margin:12px;color:#000}.receipt{width:{% if paper == '58' %}48mm{% elif paper == 'A5' %}132mm{% else %}72mm{% endif %};max-width:100%;margin:0 auto;padding:1mm 1mm 15mm}.center{text-align:center}.logo{width:46mm;max-width:100%;height:auto;display:block;margin:0 auto 2mm}.brand{font-size:19px;font-weight:800}.service{font-size:10px;font-weight:700}.row{display:grid;grid-template-columns:20mm 1fr;gap:2mm;margin:1.5mm 0;overflow-wrap:anywhere}.line{border-top:1px dashed #000;margin:2mm 0}.total{font-size:16px;font-weight:800}.qr{width:30mm;height:30mm;display:block;margin:2mm auto}.controls{margin:0 auto 12px;max-width:540px;display:flex;gap:8px;flex-wrap:wrap}.controls a,.controls button{padding:8px;color:#111;background:white;border:1px solid #aaa;text-decoration:none;border-radius:4px}.note{white-space:pre-wrap;overflow-wrap:anywhere} @media print{@page{margin:0;{% if paper == 'A5' %}size:A5;{% endif %}}body{margin:0}.controls{display:none}.receipt{margin:0 auto}.center,.row{break-inside:avoid}}
+</style></head><body>
+<div class="controls"><button type="button" id="print">Yazdır</button><a href="?width=58">58 mm</a><a href="?width=80">80 mm</a><a href="?width=A5">A5</a><a href="{% url 'workorder_invoice_pdf' o.pk %}">PDF A5</a><a href="{% url 'workorders_list' %}">Geri</a></div>
+<div class="receipt">
+<div class="center"><img class="logo" src="{% if o.branch.receipt_logo %}{{ o.branch.receipt_logo.url }}{% else %}{% static 'img/ceylan-garaj-logo.png' %}{% endif %}" alt="Ceylan Garaj logosu"><div class="brand">{{ o.branch.receipt_name }}</div><div class="service">{{ o.branch.receipt_services }}</div></div>
 <div class="line"></div>
-
-<div>Fiş No: {{ o.id }}</div>
-<div>Tarih: {% if o.finished_at %}{{ o.finished_at|date:"d.m.Y H:i" }}{% else %}{{ o.created_at|date:"d.m.Y H:i" }}{% endif %}</div>
-<div>Plaka: {{ o.plate_display|default:o.plate_text|default:"-" }}</div>
-<div>Tür: {{ o.get_kind_display }}</div>
-
-<div class="line"></div>
-
-<div>Müşteri: {% if o.customer %}{{ o.customer.full_name }}{% else %}-{% endif %}</div>
-<div>Telefon: {% if o.customer %}{{ o.customer.phone|default:"-" }}{% else %}-{% endif %}</div>
-
-<div class="line"></div>
-
-<div>Konu: {{ o.subject|default:"-" }}</div>
-<div>Usta Notu: {{ o.worker_note|default:"-" }}</div>
-
-<div class="line"></div>
-
-<div>İşçilik: {{ o.labor_total|default:"0" }} TL</div>
-<div>Parça: {{ o.parts_total|default:"0" }} TL</div>
-
-<div class="line"></div>
-
-<div class="big">TOPLAM: {{ o.grand_total|default:"0" }} TL</div>
-
-<div class="line"></div>
-
-<div class="center big">
-DURUM: {{ o.get_status_display }}
-</div>
-
-<div class="line"></div>
-
-<!-- QR KOD -->
-<div class="center">
-  <div class="bold">Instagram</div>
-  <img src="{{ qr_uri }}" style="width:150px; height:150px;">
-  <div>@ceylan_garaj</div>
-</div>
-
-<br><br><br><br>
-
-<div class="center">TEŞEKKÜR EDERİZ</div>
-
-<br><br><br><br><br>
-
-</body>
-</html>
+<div class="row"><b>Fiş No:</b><span>{{ o.id }}</span></div><div class="row"><b>Tarih:</b><span>{{ o.finished_at|date:"d.m.Y H:i" }}</span></div>
+<div class="row"><b>Plaka:</b><span>{{ o.plate_display }}</span></div><div class="row"><b>Tür:</b><span>{{ o.get_kind_display }}</span></div>
+<div class="row"><b>Durum:</b><span>{{ o.get_status_display }}</span></div>
+<div class="line"></div><div class="row"><b>Müşteri:</b><span>{{ o.customer.full_name|default:"-" }}</span></div><div class="row"><b>Telefon:</b><span>{{ o.customer.phone|default:"-" }}</span></div>
+<div class="row"><b>Konu:</b><span>{{ o.subject|default:"-" }}</span></div><div class="row"><b>Usta Notu:</b><span class="note">{{ o.worker_note|default:"-" }}</span></div>
+{% for line in o.parts.all %}<div class="row"><b>{{ line.qty }} ×</b><span>{{ line.part.name }} · {{ line.line_total }} TL</span></div>{% endfor %}
+{% if o.warranty_note %}<div class="row"><b>Garanti:</b><span class="note">{{ o.warranty_note }}</span></div>{% endif %}
+<div class="line"></div><div class="row"><b>İşçilik:</b><span>{{ o.labor_total }} TL</span></div><div class="row"><b>Parça:</b><span>{{ o.parts_total }} TL</span></div><div class="line"></div><div class="total">TOPLAM: {{ o.grand_total }} TL</div>
+<div class="line"></div><div class="center"><img class="qr" src="{{ qr_uri }}" alt="Instagram QR kodu"><div>{{ instagram_label }}</div><b>TEŞEKKÜR EDERİZ</b></div>
+</div><script>document.getElementById('print').addEventListener('click',async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})));window.print();});</script>
+</body></html>

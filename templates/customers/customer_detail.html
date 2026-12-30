@@ -21,7 +21,7 @@
           <thead><tr><th>Plaka</th><th>Marka/Model</th></tr></thead>
           <tbody>
             {% for v in vehicles %}
-              <tr><td><strong>{{ v.plate }}</strong></td><td>{{ v.brand }} {{ v.model }}</td></tr>
+              <tr><td><a href="{% url 'plate_history' v.pk %}"><strong>{{ v.plate }}</strong></a><br><a class="btn btn-sm btn-outline-primary" href="/workorders/new/?plate={{ v.plate|urlencode }}">Yeni iş emri</a></td><td>{{ v.brand }} {{ v.model }}</td></tr>
             {% empty %}
               <tr><td colspan="2" class="text-muted text-center py-3">Araç yok</td></tr>
             {% endfor %}
@@ -74,14 +74,14 @@
                 <td>{{ o.id }}</td>
                 <td>{{ o.plate_text|default:o.vehicle.plate }}</td>
                 <td>{{ o.get_kind_display }}</td>
-                <td>{{ o.get_status_display }}</td>
+                <td>{{ o.get_status_display }}<br><small>Yapan: {{ o.worker_finished_by_name|default:"-" }}{% if o.warranty_note %}<br>Garanti: {{ o.warranty_note }}{% endif %}</small></td>
                 <td class="text-right">{{ o.labor_total }}</td>
                 <td class="text-right">{{ o.parts_total }}</td>
                 <td class="text-right"><strong>{{ o.grand_total }}</strong></td>
                 <td>{{ o.created_at|date:"d.m.Y H:i" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="8" class="text-muted text-center py-3">İş emri yok</td></tr>
+
             {% endfor %}
           </tbody>
         </table>
@@ -123,7 +123,7 @@
                 <td>{{ t.created_at|date:"d.m.Y" }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="8" class="text-muted text-center py-3">Lastik otel kaydı yok</td></tr>
+
             {% endfor %}
           </tbody>
         </table>
@@ -133,10 +133,11 @@
 </div>
 
 <!-- ✅ DataTables (sadece bu sayfada) -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap4.min.css">
-<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap4.min.js"></script>
-<script>
+
+
+{% endblock %}
+
+{% block extra_js %}<script>
 $(document).ready(function(){
   if (!$.fn.DataTable.isDataTable('#customerOrdersTable')) {
     $('#customerOrdersTable').DataTable({
@@ -157,6 +158,4 @@ $(document).ready(function(){
     });
   }
 });
-</script>
-
-{% endblock %}
+</script>{% endblock %}

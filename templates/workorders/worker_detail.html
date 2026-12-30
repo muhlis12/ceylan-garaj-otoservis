@@ -8,7 +8,7 @@
     <div>
       <h4 class="m-0">Usta İş Detayı • #{{ o.id }}</h4>
       <div class="text-muted small mt-1">
-        <span class="fw-bold">{{ o.plate_display|default:"-" }}</span>
+        <span class="font-weight-bold">{{ o.plate_display|default:"-" }}</span>
         • {{ o.get_kind_display }}
         • <span class="badge {% if o.status == 'DONE' %}bg-success{% elif o.status == 'IN_PROGRESS' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ o.get_status_display }}</span>
       </div>
@@ -20,7 +20,7 @@
     <div class="alert alert-warning d-flex align-items-start gap-2">
       <i class="fas fa-exclamation-triangle mt-1"></i>
       <div>
-        <div class="fw-bold">Tekrar geliş uyarısı</div>
+        <div class="font-weight-bold">Tekrar geliş uyarısı</div>
         <div class="small">
           Bu plakanın <b>son {{ repeat_info.delta_days }} gün</b> içinde tamamlanan bir işi var (İş Emri #{{ repeat_info.last_id }}).
           Garanti / tekrar kontrol gerekebilir.
@@ -50,13 +50,13 @@
       {% endif %}
 
       <div class="mb-3">
-        <label class="form-label fw-bold">Yapılan İşlemler</label>
+        <label class="font-weight-bold">Yapılan İşlemler</label>
         <div class="row g-2">
           {% for s in services_catalog %}
             <div class="col-6 col-md-4">
               <label class="btn btn-outline-primary w-100 text-start">
                 <input class="form-check-input me-2" type="checkbox" name="services" value="{{ s }}"
-                  {% if s in o.worker_services %}checked{% endif %}>
+                  {% if s in selected_services %}checked{% endif %}>
                 {{ s }}
               </label>
             </div>
@@ -66,12 +66,12 @@
       </div>
 
       <div class="mb-3">
-        <label class="form-label fw-bold">Usta Notu</label>
+        <label class="font-weight-bold">Usta Notu</label>
         <textarea name="worker_note" class="form-control" rows="3" placeholder="Yapılan işlemin kısa açıklaması...">{{ o.worker_note }}</textarea>
       </div>
 
       <div class="mb-3">
-        <label class="form-label fw-bold">Bu işi yapan kalfa adı</label>
+        <label class="font-weight-bold">Bu işi yapan kalfa adı</label>
         <input name="finisher_name" class="form-control" value="{{ o.worker_finished_by_name }}" placeholder="Örn: Ali / Mehmet / Hasan">
         <div class="form-text">Sadece isim yazman yeterli (kalfaya ayrı kullanıcı gerekmez).</div>
       </div>
@@ -91,5 +91,35 @@
     </div>
   </form>
 
+
+  <div class="card mt-3">
+    <div class="card-header"><h5 class="mb-0">Kullanılan parçalar</h5></div>
+    <div class="card-body">
+      <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Parça</th><th>Adet</th><th></th></tr></thead><tbody>
+      {% for line in o.parts.all %}<tr><td>{{ line.part.name }}</td><td>{{ line.qty }} {{ line.part.unit }}</td>
+      <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_part"><input type="hidden" name="line_id" value="{{ line.id }}"><button class="btn btn-sm btn-outline-danger">Sil</button></form></td></tr>
+      {% empty %}<tr><td colspan="3">Henüz parça eklenmedi.</td></tr>{% endfor %}
+      </tbody></table></div>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="action" value="add_part">
+        <label>Stoktan ara</label>
+        <select name="part_id" id="stock-search" class="form-control"><option value="">Parça seçin</option>{% for p in stock_parts %}<option value="{{ p.id }}">{{ p.name }} — {{ p.barcode }}</option>{% endfor %}</select>
+        <label class="mt-2">Stokta kayıtlı olmayan parça adı</label><input name="part_name" class="form-control" maxlength="160" placeholder="Yeni parçanın adı">
+        <label class="mt-2">Adet</label><input name="qty" class="form-control" inputmode="decimal" value="1" required>
+        <label class="d-block mt-2"><input type="checkbox" name="external" value="1"> Eksik parça dışarıdan temin edildi (giriş ve kullanım kaydı oluştur)</label>
+        <button type="submit" class="btn btn-primary w-100">Parça ekle</button>
+      </form>
+    </div>
+  </div>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script>
+(function(){
+ if(window.jQuery && $.fn.select2){
+  $('#stock-search').select2({width:'100%',placeholder:'Parça adı, kodu, barkodu',allowClear:true,
+   ajax:{url:"{% url 'worker_parts_search' o.pk %}",dataType:'json',delay:200,data:function(p){return {q:p.term||''};}}});
+ }
+})();
+</script>
 {% endblock %}

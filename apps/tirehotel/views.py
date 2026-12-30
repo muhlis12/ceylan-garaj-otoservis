@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.utils import timezone
 from datetime import datetime
 from django.http import HttpResponse
+from django.views.decorators.http import require_POST
 
 from apps.core.models import Branch
 from apps.customers.models import Customer, Vehicle
@@ -104,8 +105,11 @@ def tire_create(request):
 
 
 @login_required
+@require_POST
 def tire_checkout(request, pk: int):
-    obj = get_object_or_404(TireHotelEntry, pk=pk)
+    obj = get_object_or_404(TireHotelEntry, pk=pk, branch_id=request.session["active_branch_id"])
+    if not obj.is_active:
+        return redirect("tire_list")
     obj.is_active = False
     obj.released_at = timezone.localdate()
     obj.save(update_fields=["is_active", "released_at"])
@@ -125,7 +129,7 @@ def tire_deliver(request, pk: int):
 @login_required
 def tire_edit(request, pk: int):
     """Panelden duzenle (modal)."""
-    obj = get_object_or_404(TireHotelEntry, pk=pk)
+    obj = get_object_or_404(TireHotelEntry, pk=pk, branch_id=request.session["active_branch_id"])
     if request.method == "POST":
         post = request.POST
         obj.plate_text = (post.get("plate_text") or post.get("plate") or obj.plate_text).strip().upper()
@@ -162,5 +166,5 @@ def tire_edit(request, pk: int):
 @login_required
 def tire_print_label(request, pk: int):
     """Yazici icin etiket / print sayfasi."""
-    obj = get_object_or_404(TireHotelEntry, pk=pk)
+    obj = get_object_or_404(TireHotelEntry, pk=pk, branch_id=request.session["active_branch_id"])
     return render(request, "tirehotel/print_label.html", {"t": obj})

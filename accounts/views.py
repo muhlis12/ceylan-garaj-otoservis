@@ -1,31 +1,20 @@
 from django.contrib.auth import logout
-from django.shortcuts import redirect
-from django.views.decorators.http import require_GET
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST, require_GET
 from django.contrib.auth.views import LoginView
-from django.urls import reverse
-
-from apps.core.roles import is_admin, is_worker
-
+from django.contrib.auth.decorators import login_required
+from apps.core.permissions import home_url
 
 class RoleBasedLoginView(LoginView):
-    """Giriş sonrası rol bazlı yönlendirme.
-
-    - USTA -> /workorders/my/
-    - ADMIN -> /
-    """
-
     def get_success_url(self):
-        # next parametresi varsa önce onu dene
-        next_url = self.get_redirect_url()
-        if next_url:
-            return next_url
+        return home_url(self.request)
 
-        user = self.request.user
-        if is_worker(user) and not is_admin(user):
-            return "/workorders/my/"
-        return "/"
-
-@require_GET
+@require_POST
 def logout_get(request):
     logout(request)
     return redirect("/accounts/login/")
+
+@login_required
+@require_GET
+def no_access(request):
+    return render(request, "accounts/no_access.html", status=403)

@@ -4,6 +4,7 @@ from . import views
 urlpatterns = [
     path("", views.customers_list, name="customers_list"),
     path("vehicles/", views.vehicles_list, name="vehicles_list"),
+    path("vehicles/<int:pk>/history/",views.plate_history,name="plate_history"),
 
     # ✅ API
     path("api/plate-lookup/", views.plate_lookup, name="plate_lookup"),

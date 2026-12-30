@@ -1,0 +1,2 @@
+{% extends "base/layout.html" %}{% block title %}İşlem kayıtları{% endblock %}{% block content %}
+<h3>İşlem Kayıtları</h3><div class="card"><div class="table-responsive"><table class="table table-striped"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Kayıt No</th></tr></thead><tbody>{% for x in events %}<tr><td>{{ x.created_at|date:"d.m.Y H:i:s" }}</td><td>{{ x.actor.username|default:"-" }}</td><td>{{ x.event }}</td><td>{{ x.target }}</td></tr>{% empty %}<tr><td colspan="4">Kayıt yok</td></tr>{% endfor %}</tbody></table></div></div>{% endblock %}

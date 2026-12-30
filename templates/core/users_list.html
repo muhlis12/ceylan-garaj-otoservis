@@ -23,23 +23,19 @@
             <th>Kullanıcı</th>
             <th>Ad Soyad</th>
             <th>Mail</th>
-            <th>Gruplar</th>
+            <th>Şube rolü</th>
             <th>Durum</th>
             <th class="text-right">İşlem</th>
           </tr>
         </thead>
         <tbody>
-          {% for u in items %}
+          {% for membership in memberships %}{% with u=membership.user %}
           <tr>
             <td><strong>{{ u.username }}</strong></td>
             <td>{{ u.get_full_name|default:"-" }}</td>
             <td>{{ u.email|default:"-" }}</td>
             <td>
-              {% for g in u.groups.all %}
-                <span class="badge badge-dark">{{ g.name }}</span>
-              {% empty %}
-                <span class="text-muted">-</span>
-              {% endfor %}
+              {{ membership.get_role_display }}
             </td>
             <td>
               {% if u.is_active %}
@@ -49,12 +45,12 @@
               {% endif %}
             </td>
             <td class="text-right">
-              <a class="btn btn-sm btn-outline-dark" href="/users/{{ u.id }}/edit/">
+              {% if not u.is_superuser and u.id != request.user.id %}<a class="btn btn-sm btn-outline-dark" href="/users/{{ u.id }}/edit/">
                 <i class="fas fa-edit"></i> Düzenle
-              </a>
+              </a>{% endif %}
             </td>
           </tr>
-          {% empty %}
+          {% endwith %}{% empty %}
           <tr><td colspan="6" class="text-muted">Kullanıcı yok.</td></tr>
           {% endfor %}
         </tbody>

@@ -46,6 +46,8 @@ class WorkOrder(models.Model):
     payment_method = models.CharField(max_length=20, blank=True, default="", help_text="NAKIT/KART/HAVALE")
     is_paid = models.BooleanField(default=False)
 
+    warranty_note = models.TextField(blank=True, default="")
+    followup_date = models.DateField(null=True, blank=True)
     # Admin not
     staff_note = models.TextField(blank=True, default="")
 
@@ -68,6 +70,10 @@ class WorkOrder(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def plate_display(self):
+        return (self.plate_text or "").strip() or (self.vehicle.plate if self.vehicle_id else "-")
 
     def __str__(self):
         plate = (self.plate_text or "").strip() or (self.vehicle.plate if self.vehicle else "-")
@@ -95,3 +101,20 @@ class WorkOrderItem(models.Model):
 
     def __str__(self):
         return self.title
+
+class CashMovement(models.Model):
+    INCOME = "IN"
+    EXPENSE = "OUT"
+    METHODS = [("NAKIT", "Nakit"), ("KART", "Kart"), ("HAVALE", "Havale/EFT")]
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT)
+    workorder = models.OneToOneField(WorkOrder, null=True, blank=True, on_delete=models.PROTECT, related_name="cash_movement")
+    direction = models.CharField(max_length=3, choices=[(INCOME, "Giriş"), (EXPENSE, "Çıkış")])
+    method = models.CharField(max_length=20, choices=METHODS)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    description = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [models.CheckConstraint(condition=models.Q(amount__gte=0), name="cash_amount_nonnegative")]

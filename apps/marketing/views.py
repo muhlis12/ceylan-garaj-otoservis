@@ -1,4 +1,7 @@
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseBadRequest
+from urllib.parse import urlencode
+from apps.workorders.models import WorkOrder
 from django.shortcuts import redirect, render
 from django.contrib import messages
 from django.utils import timezone
@@ -15,7 +18,7 @@ def _wa_phone(raw: str) -> str:
         p = "9" + p
     if p.startswith("5"):
         p = "90" + p
-    return p
+    return p if p.isdigit() else ""
 
 @login_required
 def wa_open(request):
@@ -30,8 +33,10 @@ def wa_open(request):
     customer_id = request.GET.get("customer_id")
     workorder_id = request.GET.get("workorder_id")
 
-    cust = Customer.objects.filter(id=customer_id).first() if customer_id else None
+    cust = Customer.objects.filter(id=customer_id, branch_id=branch_id).first() if customer_id else None
 
+    if workorder_id and not WorkOrder.objects.filter(pk=workorder_id,branch_id=branch_id).exists():
+        return HttpResponseBadRequest("Geçersiz iş emri")
     # log
     WhatsAppClickLog.objects.create(
         branch_id=branch_id,
@@ -45,7 +50,7 @@ def wa_open(request):
     if not phone:
         return redirect("/workorders/")
 
-    return redirect(f"https://wa.me/{phone}?text={text}")
+    return redirect(f"https://wa.me/{phone}?"+urlencode({"text":text}))
 
 @login_required
 def wa_report(request):
@@ -78,6 +83,6 @@ def wa_campaign(request):
             message_type="campaign",
             created_by=request.user,
         )
-        return redirect(f"https://wa.me/{phone}?text={text}")
+        return redirect(f"https://wa.me/{phone}?"+urlencode({"text":text}))
 
     return render(request, "marketing/wa_campaign.html")

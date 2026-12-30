@@ -1,5 +1,6 @@
 {% extends "base/layout.html" %}
-{% block title %}Dashboard - OtoServis Pro{% endblock %}
+{% block title %}Dashboard - OtoServis Pro<div class="row mt-3"><div class="col-md-4"><a class="small-box bg-primary d-block p-3" href="/workorders/"><h3>{{ waiting_admin }}</h3>Admin onayı bekleyen</a></div><div class="col-md-4"><a class="small-box bg-warning d-block p-3" href="/inventory/parts/"><h3>{{ low_stock }}</h3>Kritik stok</a></div><div class="col-md-4"><a class="small-box bg-dark d-block p-3" href="/customers/"><h3>{{ unpaid }} ₺</h3>Teslim edilmiş ödenmemiş işler</a></div></div>
+<div class="row"><div class="col-md-6"><div class="card"><div class="card-header">Bakımı yaklaşan / geciken araçlar</div><div class="card-body">{% for o in due %}<p>{{ o.plate_display }} · {{ o.followup_date|date:"d.m.Y" }} · {{ o.customer.full_name }}</p>{% empty %}<p>Hatırlatma yok.</p>{% endfor %}</div></div></div><div class="col-md-6"><div class="card"><div class="card-header">Bugün tamamlanan işler — kalfa</div><div class="card-body">{% for row in kalfa %}<p>{{ row.worker_finished_by_name }} · {{ row.count }} iş</p>{% empty %}<p>Henüz tamamlanan iş yok.</p>{% endfor %}</div></div></div></div>{% endblock %}
 {% block content %}
 <div class="row g-3">
   <div class="col-md-4">
@@ -38,8 +39,9 @@
           <a class="btn btn-danger btn-sm" href="/tirehotel/new/">+ Lastik Otel Kaydi</a>
         </div>
       </div>
-      <p class="text-muted mt-2 mb-0">Not: Is emirleri 'gelen siraya' gore Beklemede -> Islemde -> Teslim akisi ile ilerler.</p>
+      <p class="text-muted mt-2 mb-0">Not: Is emirleri 'gelen siraya' gore Beklemede → İşlemde → Admin Onayı → Tahsilat ve Teslim akisi ile ilerler.</p>
     </div>
   </div>
 </div>
-{% endblock %}
+<div class="row mt-3"><div class="col-md-4"><a class="small-box bg-primary d-block p-3" href="/workorders/"><h3>{{ waiting_admin }}</h3>Admin onayı bekleyen</a></div><div class="col-md-4"><a class="small-box bg-warning d-block p-3" href="/inventory/parts/"><h3>{{ low_stock }}</h3>Kritik stok</a></div><div class="col-md-4"><a class="small-box bg-dark d-block p-3" href="/customers/"><h3>{{ unpaid }} ₺</h3>Teslim edilmiş ödenmemiş işler</a></div></div>
+<div class="row"><div class="col-md-6"><div class="card"><div class="card-header">Bakımı yaklaşan / geciken araçlar</div><div class="card-body">{% for o in due %}<p>{{ o.plate_display }} · {{ o.followup_date|date:"d.m.Y" }} · {{ o.customer.full_name }}</p>{% empty %}<p>Hatırlatma yok.</p>{% endfor %}</div></div></div><div class="col-md-6"><div class="card"><div class="card-header">Bugün tamamlanan işler — kalfa</div><div class="card-body">{% for row in kalfa %}<p>{{ row.worker_finished_by_name }} · {{ row.count }} iş</p>{% empty %}<p>Henüz tamamlanan iş yok.</p>{% endfor %}</div></div></div></div>{% endblock %}

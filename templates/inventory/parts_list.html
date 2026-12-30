@@ -49,7 +49,14 @@
           </td>
         </tr>
 
-        <!-- Edit Modal -->
+        {% endwith %}
+      {% empty %}
+
+      {% endfor %}
+      </tbody>
+    </table>
+{% for r in rows %}{% with p=r.obj stock=r.stock %}
+<!-- Edit Modal -->
         <div class="modal fade" id="modalEdit{{ p.id }}" tabindex="-1">
           <div class="modal-dialog modal-lg">
             <div class="modal-content">
@@ -105,12 +112,8 @@
           </div>
         </div>
 
-        {% endwith %}
-      {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-4">Kayıt yok</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+        {% endwith %}{% endfor %}
+
   </div>
 </div>
 
@@ -146,10 +149,11 @@
   </div>
 </div>
 
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap4.min.css">
-<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap4.min.js"></script>
-<script>
+
+
+{% endblock %}
+
+{% block extra_js %}<script>
 $(document).ready(function(){
   if (!$.fn.DataTable.isDataTable('#partsTable')) {
     $('#partsTable').DataTable({
@@ -160,6 +164,4 @@ $(document).ready(function(){
     });
   }
 });
-</script>
-
-{% endblock %}
+</script>{% endblock %}

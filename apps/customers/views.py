@@ -7,12 +7,12 @@ from django.views.decorators.http import require_GET
 from decimal import Decimal
 
 from apps.core.models import Branch, BranchMembership
+from apps.core.permissions import is_admin_request
 from .models import Customer, Vehicle
 
 
 def _can_manage(request, branch_id: int) -> bool:
-    role = BranchMembership.objects.filter(user=request.user, branch_id=branch_id, is_active=True).values_list("role", flat=True).first()
-    return role in (BranchMembership.ROLE_ADMIN, BranchMembership.ROLE_MANAGER)
+    return is_admin_request(request)
 
 
 def _get_branch_id(request):
@@ -25,7 +25,7 @@ def _get_branch_id(request):
 def customer_detail(request, pk: int):
     """Müşteri detay: araçlar + iş emirleri + kullanılan parçalar + lastik otel kayıtları"""
     branch_id = _get_branch_id(request)
-    customer = get_object_or_404(Customer, pk=pk)
+    customer = get_object_or_404(Customer, pk=pk, branch_id=branch_id)
 
     if branch_id and customer.branch_id != branch_id:
         messages.error(request, "Bu şubede yetkin yok.")
@@ -169,7 +169,7 @@ def customer_create(request):
 @login_required
 def customer_edit(request, pk: int):
     branch_id = _get_branch_id(request)
-    c = get_object_or_404(Customer, pk=pk)
+    c = get_object_or_404(Customer, pk=pk, branch_id=branch_id)
 
     if branch_id and c.branch_id != branch_id:
         messages.error(request, "Bu şubede yetkin yok.")
@@ -193,7 +193,7 @@ def customer_edit(request, pk: int):
 @login_required
 def customer_delete(request, pk: int):
     branch_id = _get_branch_id(request)
-    c = get_object_or_404(Customer, pk=pk)
+    c = get_object_or_404(Customer, pk=pk, branch_id=branch_id)
 
     if branch_id and c.branch_id != branch_id:
         messages.error(request, "Bu şubede yetkin yok.")
@@ -208,3 +208,10 @@ def customer_delete(request, pk: int):
         messages.success(request, "Müşteri silindi ✅")
 
     return redirect("/customers/")
+
+@login_required
+def plate_history(request, pk):
+    from apps.workorders.models import WorkOrder
+    v=get_object_or_404(Vehicle,pk=pk,branch_id=request.session["active_branch_id"])
+    orders=WorkOrder.objects.filter(branch=v.branch).filter(vehicle=v).prefetch_related("parts__part").order_by("-created_at")
+    return render(request,"customers/plate_history.html",{"vehicle":v,"orders":orders})

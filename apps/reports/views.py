@@ -8,17 +8,13 @@ from django.db.models.functions import Coalesce, TruncDate
 from django.shortcuts import redirect, render
 
 from apps.core.models import BranchMembership
+from apps.core.permissions import is_admin_request
+from apps.inventory.models import WorkOrderPart
 from apps.workorders.models import WorkOrder
 
 
 def _can_manage(request, branch_id: int) -> bool:
-    role = (
-        BranchMembership.objects
-        .filter(user=request.user, branch_id=branch_id, is_active=True)
-        .values_list("role", flat=True)
-        .first()
-    )
-    return role in (BranchMembership.ROLE_ADMIN, BranchMembership.ROLE_MANAGER)
+    return is_admin_request(request)
 
 
 def _get_date_range(request):
@@ -124,7 +120,7 @@ def profit_report(request):
 
     # WorkOrder.parts -> WorkOrderPart.qty and WorkOrderPart.part.cost_price
     part_cost_expr = ExpressionWrapper(
-        F("parts__qty") * F("parts__part__cost_price"),
+        F("qty") * Coalesce(F("unit_cost_snapshot"), F("part__cost_price")),
         output_field=DECIMAL,
     )
 
@@ -135,20 +131,16 @@ def profit_report(request):
         .filter(finished_at__date__gte=start_date, finished_at__date__lte=end_date)
     )
 
-    daily = (
-        qs.annotate(day=TruncDate("finished_at"))  # ✅ created_at değil!
-        .values("day")
-        .annotate(
-            count=Count("id"),
-            revenue=Coalesce(Sum("grand_total"), DEC0, output_field=DECIMAL),
-            parts_cost=Coalesce(Sum(part_cost_expr), DEC0, output_field=DECIMAL),
-        )
-        .order_by("day")
-    )
-
-    rows = list(daily)
+    # Aggregate revenue exactly once per order, then costs independently per line.
+    daily = (qs.annotate(day=TruncDate("finished_at")).values("day")
+             .annotate(count=Count("id"),revenue=Coalesce(Sum("grand_total"),DEC0,output_field=DECIMAL)).order_by("day"))
+    costs=(WorkOrderPart.objects.filter(order__in=qs).annotate(day=TruncDate("order__finished_at"))
+           .values("day").annotate(cost=Coalesce(Sum(part_cost_expr),DEC0,output_field=DECIMAL)))
+    cost_by_day={r["day"]:r["cost"] for r in costs}
+    rows=list(daily)
     for r in rows:
-        r["profit"] = (r["revenue"] or DEC0) - (r["parts_cost"] or DEC0)
+        r["parts_cost"]=cost_by_day.get(r["day"],DEC0)
+        r["profit"]=r["revenue"]-r["parts_cost"]
 
     totals = {
         "revenue": sum((r["revenue"] for r in rows), DEC0),
