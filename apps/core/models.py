@@ -7,6 +7,10 @@ class Branch(models.Model):
 
     name = models.CharField(max_length=120)
     phone = models.CharField(max_length=40, blank=True)
+    receipt_name = models.CharField(max_length=120, blank=True, default="CEYLAN GARAJ")
+    receipt_services = models.CharField(max_length=160, blank=True, default="YIKAMA • OTO TAMİR • OTO LASTİK")
+    instagram_url = models.URLField(blank=True, default="")
+    receipt_logo = models.ImageField(upload_to="branch_logos/", blank=True)
     address = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
 
@@ -43,3 +47,13 @@ class BranchMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} @ {self.branch}"
+
+class AuditEvent(models.Model):
+    branch = models.ForeignKey(Branch,on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True)
+    event = models.CharField(max_length=80)
+    target = models.CharField(max_length=80,blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at","-id"]

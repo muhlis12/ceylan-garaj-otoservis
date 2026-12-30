@@ -10,11 +10,7 @@
   </button>
 </div>
 
-{% if messages %}
-  {% for m in messages %}
-    <div class="alert alert-{{ m.tags }}">{{ m }}</div>
-  {% endfor %}
-{% endif %}
+
 
 <div class="card">
   <div class="card-body p-0">
@@ -38,13 +34,15 @@
           <td>
             {{ o.plate_display|default:"-" }}
 			{% if o.is_repeat %}
-              <span class="badge bg-warning text-dark ms-2">Tekrar</span>}
+              <span class="badge bg-warning text-dark ms-2">Tekrar</span>
             {% endif %}
           </td>
           <td>{{ o.get_kind_display }}</td>
           <td>
             {% if o.status == "DONE" %}
-              <span class="badge badge-success">Teslim</span>
+              <span class="badge badge-success">Teslim</span> {% if o.is_paid %}<span class="badge badge-success">Ödendi</span>{% else %}<span class="badge badge-danger">Ödenmedi</span>{% endif %}
+            {% elif o.status == "WAITING_ADMIN" %}
+              <span class="badge badge-primary">Fiyatlandırma / Onay</span>
             {% elif o.status == "IN_PROGRESS" %}
               <span class="badge badge-warning">İşlemde</span>
             {% else %}
@@ -56,18 +54,14 @@
 
           <td class="text-right">
             <button type="button" class="btn btn-sm btn-outline-dark" data-toggle="modal" data-target="#modalDetail{{ o.id }}">Detay</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-toggle="modal" data-target="#modalEdit{{ o.id }}">Düzenle</button>
-            {% if o.status != "DONE" %}
-              <button type="button" class="btn btn-sm btn-outline-success" data-toggle="modal" data-target="#modalDone{{ o.id }}">Bitir</button>
+            {% if o.status != "DONE" %}<button type="button" class="btn btn-sm btn-outline-secondary" data-toggle="modal" data-target="#modalEdit{{ o.id }}">Düzenle / Fiyatlandır</button>{% endif %}
+            {% if o.status == "WAITING_ADMIN" or o.status == "DONE" and not o.is_paid %}
+              <button type="button" class="btn btn-sm btn-success" data-toggle="modal" data-target="#modalDone{{ o.id }}">Ödeme / Teslim</button>
             {% endif %}
           </td>
         </tr>
       {% empty %}
-        <tr>
-          <td>-</td><td>-</td><td>-</td><td>-</td>
-          <td class="text-center text-muted">Kayıt yok</td>
-          <td>-</td><td class="text-right">-</td>
-        </tr>
+
       {% endfor %}
       </tbody>
     </table>
@@ -98,7 +92,7 @@
 
             <div class="col-md-4">
               <label>Plaka</label>
-              <input id="id_plate_text" name="plate_text" class="form-control" placeholder="06ABC123" required>
+              <input id="id_plate_text" name="plate_text" class="form-control" placeholder="06ABC123" value="{{ prefill_plate }}" required>
             </div>
 
             <div class="col-md-4">
@@ -155,6 +149,7 @@
 
         <div class="modal-body">
           <div class="row mb-2">
+            <div class="col-md-3"><b>Plaka:</b> {{ o.plate_display }}</div>
             <div class="col-md-3"><b>Tür:</b> {{ o.get_kind_display }}</div>
             <div class="col-md-3"><b>Durum:</b> {{ o.get_status_display }}</div>
             <div class="col-md-3"><b>KM:</b> {{ o.km|default:"-" }}</div>
@@ -178,6 +173,11 @@
             <div class="text-muted" style="white-space:pre-wrap;">{{ o.complaint|default:"-" }}</div>
           </div>
 
+          <p><b>Kalfa / İşlemi yapan:</b> {{ o.worker_finished_by_name|default:"-" }}</p>
+          <p><b>Yapılan işlemler:</b> {{ o.worker_services|default:"-" }}</p>
+          <p><b>Garanti notu:</b> {{ o.warranty_note|default:"-" }}</p>
+          <p><b>Sonraki bakım:</b> {{ o.followup_date|date:"d.m.Y"|default:"-" }}</p>
+          <table class="table table-sm"><thead><tr><th>Parça</th><th>Adet</th><th>Satış</th><th>Tutar</th></tr></thead><tbody>{% for line in o.parts.all %}<tr><td>{{ line.part.name }}</td><td>{{ line.qty }}</td><td>{{ line.unit_price }}</td><td>{{ line.line_total }}</td></tr>{% empty %}<tr><td colspan="4">Parça kaydı yok</td></tr>{% endfor %}</tbody></table>
           {% if o.worker_note %}
             <div class="mb-2">
               <b>Usta Notu:</b>
@@ -200,8 +200,8 @@
         <div class="modal-footer">
           <button class="btn btn-outline-secondary" data-dismiss="modal" type="button">Kapat</button>
           <a class="btn btn-outline-dark" href="/workorders/{{ o.id }}/accept/print/" target="_blank"><i class="fas fa-print"></i> Kabul Fişi</a>
-          <a class="btn btn-outline-success" href="/workorders/{{ o.id }}/final/print/" target="_blank"><i class="fas fa-print"></i> Teslim Fişi</a>
-          <a class="btn btn-outline-primary" href="/workorders/{{ o.id }}/invoice.pdf" target="_blank"><i class="fas fa-file-pdf"></i> PDF</a>
+          {% if o.status == "DONE" %}<a class="btn btn-outline-success" href="/workorders/{{ o.id }}/final/print/" target="_blank"><i class="fas fa-print"></i> Teslim Fişi</a>
+          <a class="btn btn-outline-primary" href="/workorders/{{ o.id }}/invoice.pdf" target="_blank"><i class="fas fa-file-pdf"></i> PDF</a>{% endif %}
         </div>
       </div>
     </div>
@@ -225,11 +225,7 @@
               </div>
               <div class="col-md-3">
                 <label>Durum</label>
-                <select name="status" class="form-control">
-                  <option value="WAITING" {% if o.status == "WAITING" %}selected{% endif %}>Beklemede</option>
-                  <option value="IN_PROGRESS" {% if o.status == "IN_PROGRESS" %}selected{% endif %}>İşlemde</option>
-                  <option value="DONE" {% if o.status == "DONE" %}selected{% endif %}>Teslim</option>
-                </select>
+                <input class="form-control" readonly value="{{ o.get_status_display }}">
               </div>
               <div class="col-md-3">
                 <label>KM</label>
@@ -237,43 +233,38 @@
               </div>
 
               <div class="col-md-4 mt-2">
-                <label>Ödeme</label>
-                <input name="payment_method" class="form-control" value="{{ o.payment_method|default:'' }}" placeholder="NAKIT/KART/HAVALE">
-              </div>
-              <div class="col-md-4 mt-2">
                 <label>İşçilik (₺)</label>
                 <input name="labor_total" class="form-control" value="{{ o.labor_total|default:'0' }}">
               </div>
               <div class="col-md-4 mt-2">
                 <label>Parça (₺)</label>
-                <input name="parts_total" class="form-control" value="{{ o.parts_total|default:'0' }}">
+                {% if o.parts.all %}<input class="form-control" value="{{ o.parts_total }}" readonly>{% else %}<input name="parts_total" class="form-control" value="{{ o.parts_total|default:'0' }}">{% endif %}
               </div>
 
               <div class="col-12 mt-2">
                 <label>Şikayet / Not</label>
                 <textarea name="complaint" class="form-control" rows="2">{{ o.complaint }}</textarea>
               </div>
-              <div class="col-12 mt-2">
-                <label>Usta Notu</label>
-                <textarea name="worker_note" class="form-control" rows="2">{{ o.worker_note }}</textarea>
-              </div>
+              <div class="col-12 mt-2"><label>Usta notu / yapan kişi</label><p>{{ o.worker_note|default:"-" }} · {{ o.worker_finished_by_name|default:"-" }}</p></div>
+              <div class="col-12 mt-2"><label>Garanti notu</label><textarea class="form-control" name="warranty_note">{{ o.warranty_note }}</textarea></div>
+              <div class="col-md-6 mt-2"><label>Sonraki bakım tarihi</label><input class="form-control" name="followup_date" type="date" value="{{ o.followup_date|date:'Y-m-d' }}"></div>
               <div class="col-12 mt-2">
                 <label>Admin İç Not</label>
                 <textarea name="staff_note" class="form-control" rows="2">{{ o.staff_note }}</textarea>
               </div>
 
-              <div class="col-md-4 mt-2">
-                <label>Ödendi mi?</label>
-                <select name="is_paid" class="form-control">
-                  <option value="0" {% if not o.is_paid %}selected{% endif %}>Hayır</option>
-                  <option value="1" {% if o.is_paid %}selected{% endif %}>Evet</option>
-                </select>
+              <div class="col-12 mt-3"><h6>Parça fiyatlandırması (birim)</h6>
+              {% for line in o.parts.all %}
+                <div class="form-row mb-2"><div class="col-md-4">{{ line.part.name }} × {{ line.qty }}</div>
+                <div class="col-md-4"><label>Alış / maliyet (₺)</label><input class="form-control" name="cost_{{ line.pk }}" value="{{ line.unit_cost_snapshot|default_if_none:line.part.cost_price }}"></div>
+                <div class="col-md-4"><label>Satış (₺)</label><input class="form-control" name="sale_{{ line.pk }}" value="{{ line.unit_price }}"></div></div>
+              {% empty %}<p class="text-muted">Stok bağlantılı parça yok.</p>{% endfor %}
               </div>
 
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-primary" type="submit">Kaydet</button>
+            <button class="btn btn-primary" type="submit">Kaydet</button>{% if o.status == "WAITING_ADMIN" %}<button class="btn btn-outline-warning" type="submit" name="action" value="return">Ustaya geri gönder</button>{% endif %}
             <button class="btn btn-secondary" type="button" data-dismiss="modal">Kapat</button>
           </div>
         </form>
@@ -292,18 +283,15 @@
             <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
           </div>
           <div class="modal-body">
-            <div class="form-group">
-              <label>İşçilik (₺)</label>
-              <input name="labor_total" class="form-control" value="{{ o.labor_total|default:'0' }}" required>
-            </div>
-            <div class="form-group">
-              <label>Parça (₺)</label>
-              <input name="parts_total" class="form-control" value="{{ o.parts_total|default:'0' }}">
-            </div>
-            <small class="text-muted">Toplam = İşçilik + Parça</small>
+            <p>İşçilik: {{ o.labor_total }} ₺ · Parça: {{ o.parts_total }} ₺</p>
+            <h4>Toplam: {{ o.grand_total }} ₺</h4>
+            <p>Fiyat değişecekse önce Düzenle / Fiyatlandır ekranında kaydedin.</p>
+            <input type="hidden" name="expected_total" value="{{ o.grand_total }}">
+            <label>Ödeme yöntemi</label><select name="payment_method" class="form-control" required><option value="">Seçiniz</option><option value="NAKIT">Nakit</option><option value="KART">Kart</option><option value="HAVALE">Havale/EFT</option></select>
+            <label class="mt-3"><input type="checkbox" name="confirm_payment" value="1" required> Ödeme müşteriden alındı.</label>
           </div>
           <div class="modal-footer">
-            <button class="btn btn-success" type="submit">Bitir</button>
+            <button class="btn btn-success" type="submit">Tahsil et ve teslim fişi aç</button>
             <button class="btn btn-secondary" type="button" data-dismiss="modal">İptal</button>
           </div>
         </form>
@@ -394,6 +382,7 @@
 
     $(document).on('change', '#service_select', updateSubjectAndHidden);
   }
+  {% if open_create %}if(window.jQuery && $.fn.modal){$('#modalWorkorder').modal('show');}{% endif %}
 })();
 </script>
 {% endblock %}

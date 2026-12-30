@@ -22,10 +22,10 @@ def notify_test(request):
                 log = send_sms(branch_id, to_e164, msg)
             else:
                 log = send_whatsapp(branch_id, to_e164, msg)
-            if log.status == "SENT":
+            if log and log.status == "SENT":
                 messages.success(request, "Gonderildi")
             else:
-                messages.error(request, f"Gonderim basarisiz: {log.error}")
+                messages.error(request, f"Gonderim basarisiz: {log.error if log else 'Kayıt oluşturulamadı'}")
             return redirect("notify_test")
     else:
         form = NotifyTestForm()

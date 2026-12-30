@@ -25,7 +25,7 @@ class Part(models.Model):
             models.Index(fields=["branch", "barcode"]),
             models.Index(fields=["branch", "sku"]),
         ]
-        unique_together = ("branch", "sku")
+        constraints = [models.UniqueConstraint(fields=["branch", "sku"], condition=~models.Q(sku=""), name="part_branch_nonempty_sku_unique")]
 
     def __str__(self):
         return self.name
@@ -69,6 +69,8 @@ class WorkOrderPart(models.Model):
 
     qty = models.DecimalField(max_digits=10, decimal_places=2, default=1)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    unit_cost_snapshot = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    external_qty = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     line_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)

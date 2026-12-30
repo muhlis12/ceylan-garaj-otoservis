@@ -18,5 +18,8 @@ urlpatterns = [
 
     # ✅ usta ekranı
     path("my/", views.my_workorders, name="my_workorders"),
+    path("my/<int:pk>/parts/search/", views.worker_parts_search, name="worker_parts_search"),
+    path("cash/", views.cash_list, name="cash_list"),
+    path("cash/create/", views.cash_create, name="cash_create"),
     path("my/<int:pk>/", views.worker_workorder_detail, name="worker_detail"),
 ]

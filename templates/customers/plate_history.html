@@ -1,0 +1,9 @@
+{% extends "base/layout.html" %}
+{% block title %}Plaka geçmişi{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3"><div><h3>{{ vehicle.plate }}</h3><p>{{ vehicle.brand }} {{ vehicle.model }} · {{ vehicle.customer.full_name }}</p></div><a href="/workorders/new/?plate={{ vehicle.plate|urlencode }}" class="btn btn-primary">Yeni İş Emri</a></div>
+{% for o in orders %}<div class="card"><div class="card-header"><strong>#{{ o.pk }} · {{ o.subject|default:o.get_kind_display }} · {{ o.created_at|date:"d.m.Y H:i" }}</strong><span class="float-right">{{ o.get_status_display }}</span></div><div class="card-body">
+<p><b>İşlemi yapan:</b> {{ o.worker_finished_by_name|default:"-" }} · <b>KM:</b> {{ o.km|default:"-" }}</p><p><b>İşlemler:</b> {{ o.worker_services|default:"-" }} · {{ o.worker_note }}</p>
+<p><b>Parçalar:</b> {% for line in o.parts.all %}{{ line.part.name }} × {{ line.qty }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</p><p><b>Garanti:</b> {{ o.warranty_note|default:"-" }} · <b>Sonraki bakım:</b> {{ o.followup_date|date:"d.m.Y"|default:"-" }}</p>
+<p><b>Toplam:</b> {{ o.grand_total }} TL · {% if o.is_paid %}Ödendi{% else %}Ödenmedi{% endif %}</p>{% if o.status == 'DONE' %}<a href="{% url 'workorder_final_print' o.pk %}" class="btn btn-sm btn-outline-dark">Teslim fişi</a>{% endif %}</div></div>{% empty %}<p>İş emri bulunmadı.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base/layout.html" %}
+{% block title %}İşletme ayarları{% endblock %}
+{% block content %}<h3>İşletme ve Fiş Ayarları</h3><div class="card"><div class="card-body">
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn btn-primary">Kaydet</button></form>
+{% if active_branch.receipt_logo %}<img style="max-width:150px;max-height:100px" src="{{ active_branch.receipt_logo.url }}" alt="İşletme logosu">{% endif %}
+</div></div>{% endblock %}

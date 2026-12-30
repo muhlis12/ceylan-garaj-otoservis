@@ -27,13 +27,14 @@
     .app-watermark{
       position: fixed;
       inset: 0;
-      background: url('/static/img/ceylan-garaj-logo.png') center center / 520px auto no-repeat;
+      background: url('{% if active_branch.receipt_logo %}{{ active_branch.receipt_logo.url }}{% else %}/static/img/ceylan-garaj-logo.png{% endif %}') center center / 520px auto no-repeat;
       opacity: .06;
       pointer-events: none;
       z-index: -1;
       filter: grayscale(100%);
     }
     .wrapper{ position: relative; }
+    .content-wrapper{background-image:linear-gradient(rgba(244,246,249,.94),rgba(244,246,249,.94)),url('{% if active_branch.receipt_logo %}{{ active_branch.receipt_logo.url }}{% else %}/static/img/ceylan-garaj-logo.png{% endif %}');background-position:center;background-size:auto, min(520px,80%);background-repeat:no-repeat;}
     .modal{ z-index: 1050; }
     .modal-backdrop{ z-index: 1040; }
     .select2-container--open{ z-index: 1060; }
@@ -63,8 +64,8 @@
           </a>
 
           <div class="dropdown-menu dropdown-menu-right">
-            {% for bm in request.user.branchmembership_set.all %}
-              <a class="dropdown-item" href="/switch-branch/{{ bm.branch_id }}/">{{ bm.branch.name }}</a>
+            {% for branch_option in available_branches %}
+              <form method="post" action="/switch-branch/{{ branch_option.id }}/">{% csrf_token %}<button class="dropdown-item">{{ branch_option.name }}</button></form>
             {% empty %}
               <span class="dropdown-item-text text-muted">Şube üyeliği yok</span>
             {% endfor %}
@@ -73,7 +74,7 @@
         {% endif %}
 
         <li class="nav-item">
-          <a class="nav-link" href="/accounts/logout-get/"><i class="fas fa-sign-out-alt"></i> Çıkış</a>
+          <form method="post" action="/accounts/logout/">{% csrf_token %}<button type="submit" class="btn btn-link nav-link"><i class="fas fa-sign-out-alt"></i> Çıkış</button></form>
         </li>
       </ul>
     </nav>
@@ -86,7 +87,7 @@
 
     <aside class="main-sidebar sidebar-dark-primary elevation-4">
       <a href="/" class="brand-link">
-        <span class="brand-text font-weight-light">CEYLAN GARAJ</span>
+        <img src="{% if active_branch.receipt_logo %}{{ active_branch.receipt_logo.url }}{% else %}/static/img/ceylan-garaj-logo.png{% endif %}" alt="" class="brand-image" style="object-fit:contain;background:white"><span class="brand-text font-weight-light">{{ active_branch.receipt_name|default:"CEYLAN GARAJ" }}</span>
       </a>
 
       <div class="sidebar">
@@ -113,8 +114,11 @@
               <li class="nav-item"><a href="/marketing/wa/report/" class="nav-link"><i class="nav-icon fas fa-file-alt"></i><p>WhatsApp Rapor</p></a></li>
 
               {% if can_manage %}
+                <li class="nav-item"><a href="/workorders/cash/" class="nav-link"><i class="nav-icon fas fa-cash-register"></i><p>Kasa</p></a></li>
                 <li class="nav-item"><a href="/reports/revenue/" class="nav-link"><i class="nav-icon fas fa-chart-line"></i><p>Gelir Raporu</p></a></li>
                 <li class="nav-item"><a href="/reports/profit/" class="nav-link"><i class="nav-icon fas fa-coins"></i><p>Karlılık Raporu</p></a></li>
+                <li class="nav-item"><a href="{% url 'audit_list' %}" class="nav-link"><i class="nav-icon fas fa-history"></i><p>İşlem Kayıtları</p></a></li>
+                <li class="nav-item"><a href="{% url 'branch_brand' %}" class="nav-link"><i class="nav-icon fas fa-cog"></i><p>İşletme Ayarları</p></a></li>
                 <li class="nav-item"><a href="/users/" class="nav-link"><i class="nav-icon fas fa-user-cog"></i><p>Kullanıcı Yönetimi</p></a></li>
               {% endif %}
             {% endif %}
@@ -127,6 +131,7 @@
     <div class="content-wrapper">
       <section class="content pt-3">
         <div class="container-fluid">
+          {% for m in messages %}<div class="alert {% if m.tags == 'error' %}alert-danger{% else %}alert-{{ m.tags }}{% endif %}">{{ m }}</div>{% endfor %}
           {% block content %}{% endblock %}
         </div>
       </section>

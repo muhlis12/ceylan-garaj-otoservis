@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
+from .models import BranchMembership
 
 User = get_user_model()
 
@@ -9,13 +10,7 @@ User = get_user_model()
 class AdminUserCreateForm(UserCreationForm):
     """Admin panel icin kullanici olusturma formu."""
 
-    groups = forms.ModelMultipleChoiceField(
-        queryset=Group.objects.all(),
-        required=False,
-        widget=forms.SelectMultiple(attrs={"class": "form-control"}),
-        label="Yetki Grupları",
-        help_text="Örn: ADMIN, USTA",
-    )
+    branch_role = forms.ChoiceField(choices=BranchMembership.ROLE_CHOICES, label="Şube rolü", widget=forms.Select(attrs={"class": "form-control"}))
 
     class Meta(UserCreationForm.Meta):
         model = User
@@ -39,12 +34,7 @@ class AdminUserUpdateForm(forms.ModelForm):
     Not: Sifre degistirmek istersen yeni sifre alanlarini doldur.
     """
 
-    groups = forms.ModelMultipleChoiceField(
-        queryset=Group.objects.all(),
-        required=False,
-        widget=forms.SelectMultiple(attrs={"class": "form-control"}),
-        label="Yetki Grupları",
-    )
+    branch_role = forms.ChoiceField(choices=BranchMembership.ROLE_CHOICES, label="Şube rolü", widget=forms.Select(attrs={"class": "form-control"}))
 
     new_password1 = forms.CharField(
         required=False,
@@ -76,4 +66,25 @@ class AdminUserUpdateForm(forms.ModelForm):
         p2 = cleaned.get("new_password2")
         if (p1 or p2) and p1 != p2:
             raise forms.ValidationError("Yeni şifreler eşleşmiyor.")
+        if p1:
+            validate_password(p1, self.instance)
         return cleaned
+class BranchBrandForm(forms.ModelForm):
+    class Meta:
+        from .models import Branch
+        model = Branch
+        fields = ["receipt_name","receipt_services","instagram_url","receipt_logo"]
+        labels = {"receipt_name":"Fiş başlığı","receipt_services":"Hizmet satırı","instagram_url":"Instagram bağlantısı","receipt_logo":"Logo"}
+    def clean_receipt_logo(self):
+        file=self.cleaned_data.get("receipt_logo")
+        if self.files.get("receipt_logo") and file.size>2*1024*1024:
+            raise forms.ValidationError("Logo en çok 2 MB olabilir.")
+        return file
+    def clean_instagram_url(self):
+        from urllib.parse import urlsplit
+        url=self.cleaned_data.get("instagram_url","")
+        if url:
+            p=urlsplit(url)
+            if p.scheme!="https" or p.hostname not in ("www.instagram.com","instagram.com"):
+                raise forms.ValidationError("HTTPS Instagram profil bağlantısı girin.")
+        return url

@@ -32,7 +32,13 @@
           </td>
         </tr>
 
-        <!-- Edit Modal -->
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Kayıt yok</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+{% for c in items %}
+<!-- Edit Modal -->
         <div class="modal fade" id="modalEdit{{ c.id }}" tabindex="-1">
           <div class="modal-dialog">
             <div class="modal-content">
@@ -72,11 +78,8 @@
           </div>
         </div>
 
-      {% empty %}
-        <tr><td colspan="5" class="text-center text-muted py-4">Kayıt yok</td></tr>
       {% endfor %}
-      </tbody>
-    </table>
+
   </div>
 </div>
 

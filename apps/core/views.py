@@ -12,41 +12,37 @@ from apps.workorders.models import WorkOrder
 from apps.tirehotel.models import TireHotelEntry
 from apps.customers.models import Vehicle
 
-from apps.core.roles import is_admin
+from .permissions import admin_required, available_branches, resolve_access, home_url
+from django.views.decorators.http import require_POST
+from django.db import transaction
+from django.http import HttpResponseForbidden
+from .audit import record
+from datetime import timedelta
 from .forms import AdminUserCreateForm, AdminUserUpdateForm
 
 
 @login_required
 def dashboard(request):
     """Gelen siraya gore 'Acik' isleri gosterir."""
-    memberships = BranchMembership.objects.filter(user=request.user, is_active=True, branch__is_active=True)
-    branches = [m.branch for m in memberships]
-
-    # Ilk kez giriyorsa aktif subeyi atayalim
-    if request.session.get("active_branch_id") is None and branches:
-        request.session["active_branch_id"] = branches[0].id
-
-    active_branch_id = request.session.get("active_branch_id")
-    active_branch = None
-    if active_branch_id:
-        try:
-            active_branch = Branch.objects.get(id=active_branch_id)
-        except Branch.DoesNotExist:
-            active_branch = None
-
-    qs_work = WorkOrder.objects.all().order_by("status", "created_at")
-    qs_tire = TireHotelEntry.objects.all().order_by("-created_at")
-
-    if active_branch:
-        qs_work = qs_work.filter(branch=active_branch)
-        qs_tire = qs_tire.filter(branch=active_branch)
+    active_branch, _ = resolve_access(request)
+    branches = available_branches(request.user)
+    qs_work = WorkOrder.objects.filter(branch=active_branch).order_by("status", "created_at")
+    qs_tire = TireHotelEntry.objects.filter(branch=active_branch).order_by("-created_at")
 
     today = timezone.localdate()
     work_today = qs_work.filter(created_at__date=today).count()
     open_work = qs_work.exclude(status=WorkOrder.STATUS_DONE).count()
     tire_active = qs_tire.filter(is_active=True).count()
 
+    from apps.inventory.models import Part
+    from apps.inventory.services import get_stock
+    from django.db.models import Sum, Count
+    due = qs_work.filter(status=WorkOrder.STATUS_DONE, followup_date__isnull=False, followup_date__lte=today+timedelta(days=7)).order_by("followup_date")[:20]
+    low = sum(1 for p in Part.objects.filter(branch=active_branch,is_active=True) if get_stock(active_branch.pk,p.pk)<=p.min_stock)
+    unpaid = qs_work.filter(status=WorkOrder.STATUS_DONE,is_paid=False).aggregate(v=Sum("grand_total"))["v"] or 0
+    kalfa = qs_work.filter(worker_finished_at__date=today).exclude(worker_finished_by_name="").values("worker_finished_by_name").annotate(count=Count("id")).order_by("-count")
     ctx = {
+        "waiting_admin":qs_work.filter(status=WorkOrder.STATUS_WAITING_ADMIN).count(), "due":due, "low_stock":low,"unpaid":unpaid,"kalfa":kalfa,
         "branches": branches,
         "active_branch": active_branch,
         "work_today": work_today,
@@ -57,15 +53,14 @@ def dashboard(request):
 
 
 @login_required
-def switch_branch(request, branch_id: int):
-    """Aktif subeyi degistirir.
-
-    Navbar dropdown'dan cagirilir. Kullanici o subeye uye ise session'a yazar.
-    """
-    has_access = BranchMembership.objects.filter(user=request.user, branch_id=branch_id, is_active=True).exists()
-    if has_access:
-        request.session["active_branch_id"] = int(branch_id)
-    return redirect(request.META.get("HTTP_REFERER", "/"))
+@require_POST
+def switch_branch(request, branch_id):
+    if not available_branches(request.user).filter(pk=branch_id).exists():
+        return HttpResponseForbidden("Bu şubeye erişemezsiniz.")
+    request.session["active_branch_id"] = branch_id
+    if hasattr(request, "_branch_access"):
+        del request._branch_access
+    return redirect(home_url(request))
 
 
 def pwa_manifest(request):
@@ -130,61 +125,72 @@ def api_plate_search(request):
     return JsonResponse({"items": items})
 
 
-def _require_admin(request):
-    if not is_admin(request.user):
-        messages.error(request, "Bu sayfaya giriş yetkin yok.")
-        return False
-    return True
 
-
-@login_required
+@admin_required
 def users_list(request):
-    if not _require_admin(request):
-        return redirect("/")
     q = (request.GET.get("q") or "").strip()
-    qs = User.objects.all().order_by("username")
+    qs = BranchMembership.objects.filter(branch_id=request.session["active_branch_id"]).select_related("user").order_by("user__username")
     if q:
-        qs = qs.filter(username__icontains=q)
-    return render(request, "core/users_list.html", {"items": qs, "q": q})
+        qs = qs.filter(user__username__icontains=q)
+    return render(request, "core/users_list.html", {"memberships": qs, "q": q})
 
-
-@login_required
+@admin_required
+@transaction.atomic
 def user_create(request):
-    if not _require_admin(request):
-        return redirect("/")
-
-    if request.method == "POST":
-        form = AdminUserCreateForm(request.POST)
-        if form.is_valid():
-            u = form.save()
-            u.groups.set(form.cleaned_data.get("groups"))
-            messages.success(request, "Kullanıcı oluşturuldu ✅")
-            return redirect("/users/")
-    else:
-        form = AdminUserCreateForm()
-
+    form = AdminUserCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        u = form.save()
+        BranchMembership.objects.create(user=u, branch_id=request.session["active_branch_id"], role=form.cleaned_data["branch_role"])
+        record(request,"Kullanıcı oluşturuldu",u.pk)
+        messages.success(request, "Kullanıcı ve şube yetkisi oluşturuldu.")
+        return redirect("/users/")
     return render(request, "core/user_form.html", {"form": form, "mode": "create"})
 
+@admin_required
+@transaction.atomic
+def user_edit(request, user_id):
+    membership = get_object_or_404(BranchMembership.objects.select_related("user"), user_id=user_id, branch_id=request.session["active_branch_id"])
+    u = membership.user
+    # Passwords and account activation are global: do not let one branch control shared/system accounts.
+    if u.is_superuser or u.pk == request.user.pk or (not request.user.is_superuser and BranchMembership.objects.filter(user=u).exclude(pk=membership.pk).exists()):
+        return HttpResponseForbidden("Bu hesap yalnızca sistem yöneticisi tarafından düzenlenebilir.")
+    form = AdminUserUpdateForm(request.POST or None, instance=u, initial={"branch_role": membership.role})
+    if request.method == "POST" and form.is_valid():
+        updated = form.save(commit=False)
+        if form.cleaned_data.get("new_password1"):
+            updated.set_password(form.cleaned_data["new_password1"])
+        updated.save()
+        membership.role = form.cleaned_data["branch_role"]
+        membership.is_active = updated.is_active
+        membership.save(update_fields=["role", "is_active"])
+        record(request,"Kullanıcı güncellendi",u.pk)
+        messages.success(request, "Kullanıcı güncellendi.")
+        return redirect("/users/")
+    return render(request, "core/user_form.html", {"form": form, "mode": "edit", "user_obj": u})
 
-@login_required
-def user_edit(request, user_id: int):
-    if not _require_admin(request):
-        return redirect("/")
+@admin_required
+def branch_brand(request):
+    from .forms import BranchBrandForm
+    from django.core.files.base import ContentFile
+    from PIL import Image
+    from io import BytesIO
+    branch,_=resolve_access(request)
+    form=BranchBrandForm(request.POST or None,request.FILES or None,instance=branch)
+    if request.method=="POST" and form.is_valid():
+        obj=form.save(commit=False)
+        if request.FILES.get("receipt_logo"):
+            img=Image.open(request.FILES["receipt_logo"])
+            img.thumbnail((1000,1000))
+            buf=BytesIO()
+            img.convert("RGBA").save(buf,format="PNG")
+            obj.receipt_logo.save(f"branch_{branch.pk}.png",ContentFile(buf.getvalue()),save=False)
+        obj.save()
+        messages.success(request,"İşletme fiş ve logo ayarları kaydedildi.")
+        return redirect("branch_brand")
+    return render(request,"core/branch_brand.html",{"form":form})
 
-    user_obj = get_object_or_404(User, id=user_id)
-    if request.method == "POST":
-        form = AdminUserUpdateForm(request.POST, instance=user_obj)
-        if form.is_valid():
-            u = form.save(commit=False)
-            u.save()
-            u.groups.set(form.cleaned_data.get("groups"))
-            p1 = form.cleaned_data.get("new_password1")
-            if p1:
-                u.set_password(p1)
-                u.save()
-            messages.success(request, "Kullanıcı güncellendi ✅")
-            return redirect("/users/")
-    else:
-        form = AdminUserUpdateForm(instance=user_obj, initial={"groups": user_obj.groups.all()})
-
-    return render(request, "core/user_form.html", {"form": form, "mode": "edit", "user_obj": user_obj})
+@admin_required
+def audit_list(request):
+    from .models import AuditEvent
+    events=AuditEvent.objects.filter(branch_id=request.session["active_branch_id"]).select_related("actor")[:500]
+    return render(request,"core/audit_list.html",{"events":events})
